@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>STELLARA — AR Night Sky Explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Space+Mono:wght@400;700&family=Cinzel:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+:root{
+  --ink:#03080f;
+  --deep:#060d1a;
+  --glass:rgba(6,13,26,0.82);
+  --glass2:rgba(6,13,26,0.65);
+  --frost:rgba(180,210,255,0.05);
+  --gold:#c9a84c;
+  --gold2:#e8cc7a;
+  --ice:#a8d4f5;
+  --ice2:#dceeff;
+  --rose:#f0a0a0;
+  --mint:#7dd4b0;
+  --amber:#f5c46a;
+  --plasma:#5bc8fa;
+  --border:rgba(169,212,245,0.12);
+  --border2:rgba(201,168,76,0.25);
+  --text:#c8dff5;
+  --muted:#4a6a8a;
+  --glow-ice:0 0 30px rgba(91,200,250,0.3);
+  --glow-gold:0 0 30px rgba(201,168,76,0.4);
+  --r:12px;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--ink);cursor:none;}
+/* Custom cursor */
+#cursor{position:fixed;width:20px;height:20px;border:1px solid rgba(169,212,245,0.6);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);transition:width .15s,height .15s,opacity .3s;mix-blend-mode:screen;}
+#cursor-dot{position:fixed;width:4px;height:4px;background:var(--plasma);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);box-shadow:0 0 8px var(--plasma);}
+#cursor.big{width:50px;height:50px;opacity:.5;}
+
+/* ── BACKGROUND LAYERS ── */
+#video-feed{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;opacity:0;transition:opacity 1.2s ease;}
+#video-feed.on{opacity:.42;}
+#nebula-bg{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden;}
+.nebula-orb{position:absolute;border-radius:50%;filter:blur(120px);animation:nebula-drift 20s ease-in-out infinite alternate;}
+.n1{width:60vw;height:60vw;background:radial-gradient(circle,rgba(30,50,120,.5) 0%,transparent 70%);top:-10%;left:-10%;animation-delay:0s;}
+.n2{width:50vw;height:50vw;background:radial-gradient(circle,rgba(80,20,100,.4) 0%,transparent 70%);bottom:-10%;right:-10%;animation-delay:-7s;}
+.n3{width:30vw;height:30vw;background:radial-gradient(circle,rgba(10,60,90,.5) 0%,transparent 70%);top:40%;left:30%;animation-delay:-14s;}
+@keyframes nebula-drift{0%{transform:scale(1) translate(0,0);}100%{transform:scale(1.15) translate(3%,5%);}}
+
+/* ── MAIN CANVAS ── */
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:2;cursor:none;}
+
+/* ── GRAIN OVERLAY ── */
+#grain{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:.035;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+
+/* ── SCANLINE ── */
+#scanline{position:fixed;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,rgba(91,200,250,.3),transparent);z-index:4;pointer-events:none;animation:scan 6s linear infinite;}
+@keyframes scan{0%{top:0;}100%{top:100%;};}
+
+/* ── HEADER ── */
+#header{position:fixed;top:0;left:0;right:0;z-index:100;padding:20px 28px;display:flex;align-items:center;justify-content:space-between;}
+#header::after{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,rgba(3,8,15,.95) 0%,transparent 100%);z-index:-1;}
+.brand{display:flex;align-items:center;gap:14px;}
+.brand-mark{width:36px;height:36px;border:1px solid var(--border2);border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;}
+.brand-mark::before{content:'';position:absolute;inset:3px;border:1px solid rgba(201,168,76,.15);border-radius:50%;}
+.brand-mark svg{width:18px;height:18px;}
+.brand-name{font-family:'Cinzel',serif;font-size:1.15rem;letter-spacing:.25em;color:var(--gold2);font-weight:600;}
+.brand-sub{font-family:'Space Mono',monospace;font-size:.5rem;letter-spacing:.3em;color:var(--muted);text-transform:uppercase;margin-top:2px;}
+.header-right{display:flex;align-items:center;gap:10px;}
+.pill{display:flex;align-items:center;gap:7px;padding:6px 14px;background:var(--glass);border:1px solid var(--border);border-radius:30px;backdrop-filter:blur(20px);font-family:'Space Mono',monospace;font-size:.58rem;letter-spacing:.05em;color:var(--muted);transition:all .3s;}
+.pill .led{width:6px;height:6px;border-radius:50%;background:var(--muted);transition:all .3s;}
+.pill .led.on{background:#4dffaa;box-shadow:0 0 8px #4dffaa;animation:blink 2s ease-in-out infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.5;}}
+.pill.active{border-color:rgba(77,255,170,.2);color:#4dffaa;}
+
+/* ── SEARCH ── */
+#search-wrap{position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:100;padding:20px;width:min(420px,90vw);}
+.search-box{position:relative;}
+.search-box input{width:100%;background:var(--glass);border:1px solid var(--border);border-radius:30px;padding:12px 48px 12px 22px;font-family:'Space Mono',monospace;font-size:.72rem;color:var(--text);outline:none;backdrop-filter:blur(30px);letter-spacing:.04em;transition:all .3s;caret-color:var(--plasma);}
+.search-box input:focus{border-color:rgba(91,200,250,.4);box-shadow:var(--glow-ice);}
+.search-box input::placeholder{color:var(--muted);}
+.search-icon-btn{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:.9rem;}
+#search-drop{position:absolute;top:calc(100% + 8px);left:0;right:0;background:var(--glass);border:1px solid var(--border);border-radius:16px;overflow:hidden;backdrop-filter:blur(30px);display:none;box-shadow:0 20px 60px rgba(0,0,0,.6);}
+.s-item{display:flex;align-items:center;gap:14px;padding:13px 20px;cursor:pointer;border-bottom:1px solid var(--border);transition:background .15s;}
+.s-item:last-child{border-bottom:none;}
+.s-item:hover{background:rgba(91,200,250,.07);}
+.s-icon{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.9rem;flex-shrink:0;}
+.s-icon.star{background:rgba(201,168,76,.12);border:1px solid rgba(201,168,76,.2);}
+.s-icon.planet{background:rgba(245,196,106,.12);border:1px solid rgba(245,196,106,.2);}
+.s-icon.galaxy{background:rgba(160,120,255,.12);border:1px solid rgba(160,120,255,.2);}
+.s-name{font-family:'Cormorant Garamond',serif;font-size:.95rem;color:var(--ice2);}
+.s-meta{font-family:'Space Mono',monospace;font-size:.55rem;color:var(--muted);margin-top:1px;}
+
+/* ── RIGHT PANEL ── */
+#panel{position:fixed;right:0;top:0;bottom:0;width:300px;z-index:90;background:var(--glass);border-left:1px solid var(--border);backdrop-filter:blur(40px);display:flex;flex-direction:column;transition:transform .4s cubic-bezier(.4,0,.2,1);}
+#panel.closed{transform:translateX(100%);}
+#panel-toggle{position:fixed;right:300px;top:50%;transform:translateY(-50%);z-index:91;width:22px;height:60px;background:var(--glass);border:1px solid var(--border);border-right:none;border-radius:8px 0 0 8px;backdrop-filter:blur(30px);cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--muted);transition:right .4s cubic-bezier(.4,0,.2,1),color .2s;}
+#panel-toggle.closed{right:0;}
+#panel-toggle:hover{color:var(--plasma);}
+#panel-top{padding:24px 20px 16px;border-bottom:1px solid var(--border);flex-shrink:0;}
+.panel-title{font-family:'Cinzel',serif;font-size:.65rem;letter-spacing:.3em;color:var(--gold);margin-bottom:16px;}
+#panel-body{flex:1;overflow-y:auto;padding:20px;scrollbar-width:thin;scrollbar-color:var(--border) transparent;}
+#panel-body::-webkit-scrollbar{width:3px;}
+#panel-body::-webkit-scrollbar-thumb{background:var(--border);}
+
+/* sliders */
+.ctrl-row{margin-bottom:22px;}
+.ctrl-head{display:flex;justify-content:space-between;margin-bottom:9px;font-family:'Space Mono',monospace;font-size:.6rem;letter-spacing:.08em;color:var(--muted);}
+.ctrl-head span{color:var(--plasma);}
+.track{position:relative;height:3px;background:rgba(91,200,250,.1);border-radius:2px;cursor:pointer;}
+.track input[type=range]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;margin:0;}
+.track-fill{position:absolute;left:0;top:0;height:100%;border-radius:2px;pointer-events:none;transition:width .05s;}
+.thumb-dot{position:absolute;top:50%;width:14px;height:14px;background:var(--deep);border:2px solid var(--plasma);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 0 12px rgba(91,200,250,.5);transition:left .05s;}
+
+/* toggles */
+.tog-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+.tog-label{font-family:'Space Mono',monospace;font-size:.62rem;color:var(--text);letter-spacing:.03em;}
+.tog{position:relative;width:40px;height:20px;cursor:pointer;}
+.tog input{opacity:0;width:0;height:0;}
+.tog-track{position:absolute;inset:0;background:rgba(255,255,255,.07);border:1px solid var(--border);border-radius:10px;transition:.3s;}
+.tog-track::after{content:'';position:absolute;width:14px;height:14px;background:var(--muted);border-radius:50%;top:2px;left:2px;transition:.3s;}
+.tog input:checked~.tog-track{background:rgba(91,200,250,.15);border-color:rgba(91,200,250,.4);}
+.tog input:checked~.tog-track::after{left:22px;background:var(--plasma);box-shadow:0 0 8px var(--plasma);}
+
+/* section divider */
+.sect{font-family:'Cinzel',serif;font-size:.58rem;letter-spacing:.3em;color:var(--gold);margin:20px 0 14px;padding-bottom:8px;border-bottom:1px solid var(--border2);}
+
+/* action buttons */
+.act-btn{width:100%;padding:11px;background:var(--frost);border:1px solid var(--border);border-radius:var(--r);font-family:'Space Mono',monospace;font-size:.62rem;letter-spacing:.1em;color:var(--ice);cursor:pointer;transition:all .25s;margin-bottom:8px;text-align:left;display:flex;align-items:center;gap:10px;}
+.act-btn:hover,.act-btn.on{background:rgba(91,200,250,.1);border-color:rgba(91,200,250,.3);color:var(--plasma);}
+.act-btn .btn-ico{width:26px;height:26px;border:1px solid currentColor;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:.8rem;}
+
+/* loc display */
+.loc-data{font-family:'Space Mono',monospace;font-size:.6rem;color:var(--muted);line-height:1.9;margin-top:8px;}
+.loc-data b{color:var(--ice);}
+
+/* time display */
+.time-big{font-family:'Cinzel',serif;font-size:1.3rem;color:var(--ice2);letter-spacing:.15em;margin-bottom:4px;}
+.time-sub{font-family:'Space Mono',monospace;font-size:.55rem;color:var(--muted);letter-spacing:.1em;}
+
+/* ── STAR CARD ── */
+#star-card{position:fixed;left:28px;top:50%;transform:translateY(-50%) scale(.94);z-index:100;width:min(340px,calc(100vw-56px));background:var(--glass);border:1px solid var(--border);border-radius:20px;backdrop-filter:blur(50px);box-shadow:0 30px 80px rgba(0,0,0,.7),0 0 0 1px rgba(201,168,76,.08);opacity:0;pointer-events:none;transition:all .4s cubic-bezier(.4,0,.2,1);overflow:hidden;}
+#star-card.open{opacity:1;transform:translateY(-50%) scale(1);pointer-events:all;}
+.card-hero{position:relative;height:160px;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+.card-hero-bg{position:absolute;inset:0;}
+.card-hero-orb{width:100px;height:100px;border-radius:50%;position:relative;z-index:1;display:flex;align-items:center;justify-content:center;animation:hero-pulse 3s ease-in-out infinite;}
+@keyframes hero-pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.06);}}
+.card-hero-ring{position:absolute;border-radius:50%;border:1px solid rgba(255,255,255,.1);animation:ring-expand 3s ease-out infinite;}
+.card-hero-ring:nth-child(1){width:120px;height:120px;animation-delay:0s;}
+.card-hero-ring:nth-child(2){width:150px;height:150px;animation-delay:.5s;}
+.card-hero-ring:nth-child(3){width:180px;height:180px;animation-delay:1s;}
+@keyframes ring-expand{0%{transform:scale(.8);opacity:.6;}100%{transform:scale(1.2);opacity:0;}}
+.card-close{position:absolute;top:12px;right:12px;z-index:2;width:28px;height:28px;background:rgba(0,0,0,.4);border:1px solid var(--border);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted);font-size:.75rem;transition:all .2s;}
+.card-close:hover{color:#fff;border-color:rgba(255,255,255,.3);}
+.card-body{padding:20px 22px 22px;}
+.card-constellation{font-family:'Space Mono',monospace;font-size:.55rem;letter-spacing:.2em;color:var(--gold);text-transform:uppercase;margin-bottom:6px;}
+.card-name{font-family:'Cinzel',serif;font-size:1.6rem;color:#fff;font-weight:600;line-height:1.1;margin-bottom:4px;}
+.card-type-row{display:flex;align-items:center;gap:8px;margin-bottom:18px;}
+.badge{padding:3px 10px;border-radius:20px;font-family:'Space Mono',monospace;font-size:.5rem;letter-spacing:.1em;}
+.b-star{background:rgba(201,168,76,.12);border:1px solid rgba(201,168,76,.3);color:var(--gold2);}
+.b-planet{background:rgba(245,196,106,.12);border:1px solid rgba(245,196,106,.3);color:var(--amber);}
+.b-galaxy{background:rgba(160,120,255,.12);border:1px solid rgba(160,120,255,.3);color:#c8a0ff;}
+.b-nebula{background:rgba(240,160,160,.12);border:1px solid rgba(240,160,160,.3);color:var(--rose);}
+.b-cluster{background:rgba(91,200,250,.12);border:1px solid rgba(91,200,250,.3);color:var(--plasma);}
+.card-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:var(--border);border-radius:12px;overflow:hidden;margin-bottom:16px;}
+.stat{background:var(--deep);padding:12px 10px;text-align:center;}
+.stat-val{font-family:'Space Mono',monospace;font-size:.78rem;color:var(--ice2);font-weight:700;margin-bottom:3px;}
+.stat-key{font-family:'Space Mono',monospace;font-size:.48rem;letter-spacing:.1em;color:var(--muted);}
+.card-desc{font-family:'Cormorant Garamond',serif;font-size:.92rem;color:var(--muted);line-height:1.75;font-style:italic;border-top:1px solid var(--border);padding-top:14px;}
+.card-extra{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;}
+.extra-item{background:var(--frost);border:1px solid var(--border);border-radius:10px;padding:10px;}
+.extra-key{font-family:'Space Mono',monospace;font-size:.48rem;letter-spacing:.1em;color:var(--muted);margin-bottom:4px;}
+.extra-val{font-family:'Space Mono',monospace;font-size:.7rem;color:var(--ice);}
+
+/* ── COMPASS ── */
+#compass-wrap{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);z-index:90;pointer-events:none;text-align:center;}
+.compass{width:110px;height:110px;position:relative;margin:0 auto;}
+.compass-outer{width:100%;height:100%;border-radius:50%;border:1px solid var(--border);background:rgba(3,8,15,.7);backdrop-filter:blur(20px);position:relative;display:flex;align-items:center;justify-content:center;}
+.compass-tick{position:absolute;width:1px;height:10px;background:var(--border);transform-origin:center 55px;}
+.compass-cardinal{position:absolute;font-family:'Cinzel',serif;font-size:.55rem;letter-spacing:.1em;color:var(--muted);}
+.compass-cardinal.N{top:6px;left:50%;transform:translateX(-50%);color:var(--plasma);}
+.compass-cardinal.S{bottom:6px;left:50%;transform:translateX(-50%);}
+.compass-cardinal.E{right:6px;top:50%;transform:translateY(-50%);}
+.compass-cardinal.W{left:6px;top:50%;transform:translateY(-50%);}
+.needle{position:absolute;width:2px;height:35px;transform-origin:center bottom;left:calc(50% - 1px);bottom:50%;border-radius:1px;background:linear-gradient(to top,rgba(91,200,250,.3) 0%,var(--plasma) 100%);transition:transform .4s ease;box-shadow:0 0 8px var(--plasma);}
+.needle.south{background:linear-gradient(to top,transparent,rgba(255,80,80,.7));box-shadow:none;}
+.compass-center-dot{width:8px;height:8px;background:var(--deep);border:2px solid var(--plasma);border-radius:50%;box-shadow:0 0 10px var(--plasma);}
+.compass-data{font-family:'Space Mono',monospace;font-size:.55rem;color:var(--muted);margin-top:8px;letter-spacing:.08em;}
+.compass-data span{color:var(--ice);}
+
+/* ── BOTTOM BAR ── */
+#bottombar{position:fixed;bottom:0;left:0;right:300px;z-index:90;padding:16px 28px;display:flex;align-items:center;gap:20px;}
+#bottombar::before{content:'';position:absolute;inset:0;background:linear-gradient(to top,rgba(3,8,15,.98) 0%,transparent 100%);pointer-events:none;}
+#bottombar.wide{right:0;}
+.coord{font-family:'Space Mono',monospace;font-size:.62rem;color:var(--muted);letter-spacing:.05em;position:relative;z-index:1;}
+.coord b{color:var(--ice);}
+.star-count-wrap{margin-left:auto;font-family:'Space Mono',monospace;font-size:.6rem;color:var(--muted);position:relative;z-index:1;}
+.star-count-wrap b{color:var(--gold2);}
+
+/* ── LEGEND ── */
+#legend{position:fixed;left:28px;bottom:90px;z-index:90;background:var(--glass);border:1px solid var(--border);border-radius:14px;padding:14px 16px;backdrop-filter:blur(30px);}
+.leg{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-family:'Space Mono',monospace;font-size:.58rem;color:var(--muted);}
+.leg:last-child{margin-bottom:0;}
+.leg-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+
+/* ── TOAST ── */
+#toast{position:fixed;top:80px;left:50%;transform:translateX(-50%) translateY(-10px);z-index:200;background:var(--glass);border:1px solid var(--border);border-radius:30px;padding:10px 22px;font-family:'Space Mono',monospace;font-size:.65rem;color:var(--text);backdrop-filter:blur(30px);opacity:0;transition:all .4s;pointer-events:none;white-space:nowrap;box-shadow:0 10px 40px rgba(0,0,0,.5);}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* ── LOADER ── */
+#loader{position:fixed;inset:0;z-index:999;background:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;transition:opacity 1s;}
+#loader.out{opacity:0;pointer-events:none;}
+.l-logo{font-family:'Cinzel',serif;font-size:3rem;font-weight:600;color:var(--gold2);letter-spacing:.4em;animation:logo-glow 2s ease-in-out infinite alternate;}
+@keyframes logo-glow{0%{text-shadow:0 0 30px rgba(201,168,76,.3);}100%{text-shadow:0 0 60px rgba(201,168,76,.7),0 0 120px rgba(201,168,76,.3);}}
+.l-sub{font-family:'Space Mono',monospace;font-size:.6rem;letter-spacing:.5em;color:var(--muted);margin-top:8px;text-transform:uppercase;}
+.l-progress{width:200px;height:1px;background:rgba(201,168,76,.1);margin-top:48px;border-radius:1px;overflow:hidden;}
+.l-bar{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));animation:lbar 2.5s ease-in-out forwards;}
+@keyframes lbar{0%{width:0;}70%{width:80%;}100%{width:100%;}}
+.l-status{font-family:'Space Mono',monospace;font-size:.5rem;letter-spacing:.2em;color:var(--muted);margin-top:16px;animation:status-cycle 2.5s steps(1) forwards;}
+
+/* hover state for star canvas */
+#sky.hovering{cursor:none;}
+
+@media(max-width:768px){
+  #panel{width:260px;}
+  #panel-toggle.open{right:260px;}
+  #bottombar{right:260px;}
+  #star-card{left:14px;width:calc(100vw - 28px);}
+  .header-right{display:none;}
+}
+</style>
+</head>
+<body>
+
+<!-- Custom Cursor -->
+<div id="cursor"></div>
+<div id="cursor-dot"></div>
+
+<!-- Loader -->
+<div id="loader">
+  <div class="l-logo">STELLARA</div>
+  <div class="l-sub">AR Night Sky Explorer</div>
+  <div class="l-progress"><div class="l-bar"></div></div>
+  <div class="l-status" id="l-status">LOADING STAR CATALOG…</div>
+</div>
+
+<!-- BG Layers -->
+<video id="video-feed" autoplay muted playsinline></video>
+<div id="nebula-bg"><div class="nebula-orb n1"></div><div class="nebula-orb n2"></div><div class="nebula-orb n3"></div></div>
+<canvas id="sky"></canvas>
+<div id="grain"></div>
+<div id="scanline"></div>
+
+<!-- Header -->
+<header id="header">
+  <div class="brand">
+    <div class="brand-mark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--gold)">
+        <circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/>
+        <line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/>
+        <line x1="4.22" y1="4.22" x2="7.05" y2="7.05"/><line x1="16.95" y1="16.95" x2="19.78" y2="19.78"/>
+        <line x1="4.22" y1="19.78" x2="7.05" y2="16.95"/><line x1="16.95" y1="7.05" x2="19.78" y2="4.22"/>
+      </svg>
+    </div>
+    <div><div class="brand-name">STELLARA</div><div class="brand-sub">AR Sky Explorer</div></div>
+  </div>
+  <div class="header-right">
+    <div class="pill" id="pill-cam"><div class="led" id="led-cam"></div><span id="txt-cam">CAMERA OFF</span></div>
+    <div class="pill" id="pill-gps"><div class="led" id="led-gps"></div><span id="txt-gps">NO GPS</span></div>
+    <div class="pill" id="pill-gyro"><div class="led" id="led-gyro"></div><span id="txt-gyro">NO GYRO</span></div>
+  </div>
+</header>
+
+<!-- Search -->
+<div id="search-wrap">
+  <div class="search-box">
+    <input type="text" id="q" placeholder="Search stars, planets, constellations…" autocomplete="off" spellcheck="false">
+    <span class="search-icon-btn">⌕</span>
+    <div id="search-drop"></div>
+  </div>
+</div>
+
+<!-- Panel Toggle -->
+<div id="panel-toggle" onclick="togglePanel()">
+  <svg id="pt-icon" width="10" height="16" viewBox="0 0 10 16" fill="none"><path d="M7 2L2 8L7 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+</div>
+
+<!-- Right Panel -->
+<div id="panel">
+  <div id="panel-top">
+    <div class="time-big" id="utc-time">—</div>
+    <div class="time-sub" id="lst-line">LST — · UTC</div>
+  </div>
+  <div id="panel-body">
+
+    <div class="sect">VISIBILITY</div>
+    <div class="ctrl-row">
+      <div class="ctrl-head">Star Brightness<span id="v-bright">100%</span></div>
+      <div class="track" id="track-bright"><div class="track-fill" id="fill-bright" style="width:100%;background:linear-gradient(90deg,var(--plasma),var(--ice));"></div><div class="thumb-dot" id="thumb-bright" style="left:100%"></div><input type="range" id="sl-bright" min="10" max="200" value="100"></div>
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-head">Star Size<span id="v-size">1.0×</span></div>
+      <div class="track" id="track-size"><div class="track-fill" id="fill-size" style="width:50%;background:linear-gradient(90deg,var(--gold),var(--gold2));"></div><div class="thumb-dot" id="thumb-size" style="left:50%;border-color:var(--gold)"></div><input type="range" id="sl-size" min="3" max="30" value="10"></div>
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-head">Sky Darkness<span id="v-dark">100%</span></div>
+      <div class="track" id="track-dark"><div class="track-fill" id="fill-dark" style="width:100%;background:linear-gradient(90deg,#1a2a4a,#060d1a);"></div><div class="thumb-dot" id="thumb-dark" style="left:100%;border-color:var(--muted)"></div><input type="range" id="sl-dark" min="0" max="100" value="100"></div>
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-head">Zoom<span id="v-zoom">1.0×</span></div>
+      <div class="track" id="track-zoom"><div class="track-fill" id="fill-zoom" style="width:33%;background:linear-gradient(90deg,var(--mint),var(--plasma));"></div><div class="thumb-dot" id="thumb-zoom" style="left:33%;border-color:var(--mint)"></div><input type="range" id="sl-zoom" min="3" max="50" value="12"></div>
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-head">Horizon Offset<span id="v-tilt">0°</span></div>
+      <div class="track"><div class="track-fill" id="fill-tilt" style="width:50%;background:rgba(91,200,250,.3);"></div><div class="thumb-dot" id="thumb-tilt" style="left:50%;border-color:var(--plasma)"></div><input type="range" id="sl-tilt" min="-60" max="60" value="0"></div>
+    </div>
+
+    <div class="sect">LAYERS</div>
+    <div class="tog-row"><span class="tog-label">Constellation Lines</span><label class="tog"><input type="checkbox" id="tog-const" checked><div class="tog-track"></div></label></div>
+    <div class="tog-row"><span class="tog-label">Constellation Names</span><label class="tog"><input type="checkbox" id="tog-cname" checked><div class="tog-track"></div></label></div>
+    <div class="tog-row"><span class="tog-label">Planet Highlights</span><label class="tog"><input type="checkbox" id="tog-planet" checked><div class="tog-track"></div></label></div>
+    <div class="tog-row"><span class="tog-label">Popular Star Labels</span><label class="tog"><input type="checkbox" id="tog-labels" checked><div class="tog-track"></div></label></div>
+    <div class="tog-row"><span class="tog-label">Milky Way Band</span><label class="tog"><input type="checkbox" id="tog-mw" checked><div class="tog-track"></div></label></div>
+    <div class="tog-row"><span class="tog-label">Coordinate Grid</span><label class="tog"><input type="checkbox" id="tog-grid"><div class="tog-track"></div></label></div>
+    <div class="tog-row"><span class="tog-label">Magnitude Limit (naked eye)</span><label class="tog"><input type="checkbox" id="tog-naked" checked><div class="tog-track"></div></label></div>
+
+    <div class="sect">SENSORS</div>
+    <button class="act-btn" id="btn-cam" onclick="toggleCamera()"><span class="btn-ico">📷</span>Enable Camera AR</button>
+    <button class="act-btn" id="btn-gyro" onclick="requestOrientation()"><span class="btn-ico">🧭</span>Enable Compass</button>
+    <button class="act-btn" id="btn-gps" onclick="requestGPS()"><span class="btn-ico">📍</span>Get GPS Location</button>
+    <div class="loc-data" id="loc-data">Lat: —&nbsp;&nbsp;Lon: —&nbsp;&nbsp;Alt: —</div>
+
+    <div class="sect">ASTRONOMY DATA</div>
+    <div class="loc-data" id="astro-data">
+      Moon Phase: —<br>
+      Sidereal Time: —<br>
+      Seeing Conditions: Good
+    </div>
+
+  </div>
+</div>
+
+<!-- Compass -->
+<div id="compass-wrap">
+  <div class="compass">
+    <div class="compass-outer">
+      <span class="compass-cardinal N">N</span>
+      <span class="compass-cardinal S">S</span>
+      <span class="compass-cardinal E">E</span>
+      <span class="compass-cardinal W">W</span>
+      <div class="needle south" id="needle-s"></div>
+      <div class="needle" id="needle-n"></div>
+      <div class="compass-center-dot"></div>
+    </div>
+  </div>
+  <div class="compass-data">AZ <span id="az-v">0°</span> · ALT <span id="alt-v">45°</span></div>
+</div>
+
+<!-- Star Info Card -->
+<div id="star-card">
+  <div class="card-hero">
+    <div class="card-hero-bg" id="card-hero-bg"></div>
+    <div class="card-hero-ring"></div><div class="card-hero-ring"></div><div class="card-hero-ring"></div>
+    <div class="card-hero-orb" id="hero-orb"></div>
+    <button class="card-close" onclick="closeCard()">✕</button>
+  </div>
+  <div class="card-body">
+    <div class="card-constellation" id="c-const">—</div>
+    <div class="card-name" id="c-name">—</div>
+    <div class="card-type-row"><span class="badge b-star" id="c-badge">STAR</span></div>
+    <div class="card-stats">
+      <div class="stat"><div class="stat-val" id="c-mag">—</div><div class="stat-key">MAGNITUDE</div></div>
+      <div class="stat"><div class="stat-val" id="c-dist">—</div><div class="stat-key">DISTANCE</div></div>
+      <div class="stat"><div class="stat-val" id="c-temp">—</div><div class="stat-key">TEMP / TYPE</div></div>
+    </div>
+    <div class="card-desc" id="c-desc">—</div>
+    <div class="card-extra">
+      <div class="extra-item"><div class="extra-key">RIGHT ASCENSION</div><div class="extra-val" id="c-ra">—</div></div>
+      <div class="extra-item"><div class="extra-key">DECLINATION</div><div class="extra-val" id="c-dec">—</div></div>
+      <div class="extra-item"><div class="extra-key">SPECTRAL CLASS</div><div class="extra-val" id="c-spec">—</div></div>
+      <div class="extra-item"><div class="extra-key">CONSTELLATION</div><div class="extra-val" id="c-const2">—</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Bottom Bar -->
+<div id="bottombar">
+  <div class="coord">RA <b id="ra-v">—</b></div>
+  <div class="coord">DEC <b id="dec-v">—</b></div>
+  <div class="star-count-wrap">Visible: <b id="vis-count">0</b></div>
+</div>
+
+<!-- Legend -->
+<div id="legend">
+  <div class="panel-title" style="margin-bottom:10px;">LEGEND</div>
+  <div class="leg"><div class="leg-dot" style="background:#fff;box-shadow:0 0 5px #fff;"></div>Stars</div>
+  <div class="leg"><div class="leg-dot" style="background:var(--gold2);box-shadow:0 0 8px var(--gold);"></div>Named / Popular</div>
+  <div class="leg"><div class="leg-dot" style="background:var(--amber);box-shadow:0 0 10px var(--amber);width:13px;height:13px;"></div>Planets</div>
+  <div class="leg"><div class="leg-dot" style="background:var(--plasma);box-shadow:0 0 8px var(--plasma);border-radius:3px;width:13px;height:4px;"></div>Constellations</div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════
+// CURSOR
+// ═══════════════════════════════════
+const $cursor=document.getElementById('cursor'), $dot=document.getElementById('cursor-dot');
+let mx=0,my=0,cx=0,cy=0;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;$dot.style.left=mx+'px';$dot.style.top=my+'px';});
+(function animCursor(){cx+=(mx-cx)*.15;cy+=(my-cy)*.15;$cursor.style.left=cx+'px';$cursor.style.top=cy+'px';requestAnimationFrame(animCursor);})();
+document.querySelectorAll('button,input,label,.act-btn,.s-item').forEach(el=>{el.addEventListener('mouseenter',()=>$cursor.classList.add('big'));el.addEventListener('mouseleave',()=>$cursor.classList.remove('big'));});
+
+// ═══════════════════════════════════
+// STAR DATABASE — Extended Real Data
+// ═══════════════════════════════════
+const STARS=[
+  // ── STARS ──
+  {id:'sirius',name:'Sirius',ra:6.7525,dec:-16.7161,mag:-1.46,type:'Star',spectral:'A1V',dist:'8.6 ly',const:'Canis Major',temp:'9,940 K',popular:true,col:'#b4ccff',desc:'The brightest star in Earth\'s night sky. A binary system; its companion Sirius B is a white dwarf. Ancient Egyptians used its heliacal rising to predict the flooding of the Nile.'},
+  {id:'canopus',name:'Canopus',ra:6.3992,dec:-52.6957,mag:-0.72,type:'Star',spectral:'F0II',dist:'310 ly',const:'Carina',temp:'7,350 K',popular:true,col:'#fff5cc',desc:'Second brightest star in the sky and a navigation reference for spacecraft. NASA uses it as a fixed reference point for deep space missions.'},
+  {id:'arcturus',name:'Arcturus',ra:14.2612,dec:19.1824,mag:-0.05,type:'Star',spectral:'K1.5IIIpe',dist:'36.7 ly',const:'Boötes',temp:'4,286 K',popular:true,col:'#ffcc88',desc:'The brightest star in the northern celestial hemisphere. Its light from the 1933 World\'s Fair opening was used to symbolically switch on the lights.'},
+  {id:'vega',name:'Vega',ra:18.6157,dec:38.7836,mag:0.03,type:'Star',spectral:'A0Va',dist:'25 ly',const:'Lyra',temp:'9,602 K',popular:true,col:'#e0eaff',desc:'Part of the Summer Triangle. Historically the north pole star and will be again in ~13,700 CE. First star (besides the Sun) to be photographed.'},
+  {id:'capella',name:'Capella',ra:5.2782,dec:45.9980,mag:0.08,type:'Star',spectral:'G5III+G0III',dist:'42.9 ly',const:'Auriga',temp:'4,940 K',popular:true,col:'#ffee99',desc:'A quadruple star system. The two bright components are giant stars similar to the Sun, orbiting each other every 104 days.'},
+  {id:'rigel',name:'Rigel',ra:5.2423,dec:-8.2016,mag:0.13,type:'Star',spectral:'B8Ia',dist:'863 ly',const:'Orion',temp:'12,100 K',popular:true,col:'#c8d8ff',desc:'The brightest star in Orion and 7th brightest overall. A blue supergiant ~120,000× more luminous than the Sun. Its name means "Left Leg of the Giant" in Arabic.'},
+  {id:'procyon',name:'Procyon',ra:7.6553,dec:5.2250,mag:0.34,type:'Star',spectral:'F5IV-V',dist:'11.5 ly',const:'Canis Minor',temp:'6,530 K',popular:true,col:'#fffacc',desc:'Name means "before the dog" as it rises before Sirius. A binary system; Procyon B (white dwarf) was predicted before it was observed.'},
+  {id:'betelgeuse',name:'Betelgeuse',ra:5.9195,dec:7.4071,mag:0.42,type:'Star',spectral:'M1-2Ia-ab',dist:'700 ly',const:'Orion',temp:'3,500 K',popular:true,col:'#ff6030',desc:'A red supergiant near the end of its life. The "Great Dimming" of 2019-2020 caused speculation it was about to go supernova. When it does, it will be visible in daylight.'},
+  {id:'altair',name:'Altair',ra:19.8463,dec:8.8683,mag:0.77,type:'Star',spectral:'A7V',dist:'16.7 ly',const:'Aquila',temp:'7,670 K',popular:true,col:'#e8f0ff',desc:'One of the closest bright stars to Earth. Rotates so rapidly (once every ~9 hours) that it has an oblate shape, bulging at its equator.'},
+  {id:'aldebaran',name:'Aldebaran',ra:4.5987,dec:16.5093,mag:0.86,type:'Star',spectral:'K5III',dist:'65.1 ly',const:'Taurus',temp:'3,910 K',popular:true,col:'#ff9944',desc:'The eye of Taurus the Bull. An orange giant about 44× the Sun\'s diameter. NASA\'s Pioneer 10 spacecraft is heading in its general direction.'},
+  {id:'antares',name:'Antares',ra:16.4901,dec:-26.4320,mag:1.06,type:'Star',spectral:'M1.5Iab-b',dist:'554 ly',const:'Scorpius',temp:'3,400 K',popular:true,col:'#ff5020',desc:'Heart of the Scorpion. Named "rival of Ares (Mars)" for its red color. A red supergiant so large that if placed at the Sun, it would engulf Mars\' orbit.'},
+  {id:'spica',name:'Spica',ra:13.4199,dec:-11.1613,mag:1.04,type:'Star',spectral:'B1III-IV',dist:'250 ly',const:'Virgo',temp:'22,300 K',popular:true,col:'#99aaff',desc:'Brightest star in Virgo. A close binary system so tidally distorted both stars are egg-shaped. Used by Hipparchus to discover the precession of the equinoxes.'},
+  {id:'pollux',name:'Pollux',ra:7.7553,dec:28.0262,mag:1.14,type:'Star',spectral:'K0IIIb',dist:'33.8 ly',const:'Gemini',temp:'4,666 K',popular:true,col:'#ffbb77',desc:'The brighter of the Gemini twins. Has a confirmed exoplanet (Pollux b / Thestias) — a giant planet 2.3× Jupiter\'s mass in a 590-day orbit.'},
+  {id:'deneb',name:'Deneb',ra:20.6905,dec:45.2803,mag:1.25,type:'Star',spectral:'A2Ia',dist:'~2,600 ly',const:'Cygnus',temp:'8,525 K',popular:true,col:'#dde8ff',desc:'Tail of the Swan, part of the Summer Triangle. One of the most luminous stars known — if at Sirius\'s distance, it would cast shadows. Its true luminosity is uncertain.'},
+  {id:'regulus',name:'Regulus',ra:10.1395,dec:11.9672,mag:1.36,type:'Star',spectral:'B8IVn',dist:'77.5 ly',const:'Leo',temp:'11,700 K',popular:true,col:'#c0ccff',desc:'Heart of Leo the Lion. The brightest star closest to the ecliptic. Rotates so fast it would break apart if spinning 16% faster. Regulus means "little king" in Latin.'},
+  {id:'fomalhaut',name:'Fomalhaut',ra:22.9608,dec:-29.6223,mag:1.16,type:'Star',spectral:'A3Va',dist:'25.1 ly',const:'Piscis Austrinus',temp:'8,590 K',popular:true,col:'#dde8ff',desc:'The "Loneliest Bright Star" — surrounded by a prominent dust ring. Had a controversial exoplanet claim; newer studies suggest it was actually a debris cloud.'},
+  {id:'polaris',name:'Polaris',ra:2.5301,dec:89.2641,mag:1.97,type:'Star',spectral:'F7:Ib-IIv',dist:'433 ly',const:'Ursa Minor',temp:'6,015 K',popular:true,col:'#fffacc',desc:'The North Star — within 0.7° of the celestial north pole. A Cepheid variable star that has been used for navigation for millennia. Will remain pole star until ~3100 CE.'},
+  {id:'mizar',name:'Mizar',ra:13.3988,dec:54.9254,mag:2.23,type:'Star',spectral:'A2V',dist:'83.7 ly',const:'Ursa Major',temp:'9,000 K',popular:false,col:'#dde8ff',desc:'Middle of the Big Dipper\'s handle. Historically used as a naked-eye vision test with companion Alcor. The first telescopic binary star ever discovered (1617).'},
+  {id:'dubhe',name:'Dubhe',ra:11.0621,dec:61.7510,mag:1.79,type:'Star',spectral:'K0III',dist:'123 ly',const:'Ursa Major',temp:'4,660 K',popular:true,col:'#ffbb77',desc:'One of the two "pointer stars" in the Big Dipper that point toward Polaris. An orange giant with a spectroscopic binary companion discovered through Doppler shifts.'},
+  {id:'alkaid',name:'Alkaid',ra:13.7923,dec:49.3133,mag:1.86,type:'Star',spectral:'B3V',dist:'101 ly',const:'Ursa Major',temp:'15,540 K',popular:false,col:'#bbccff',desc:'The end of the Big Dipper\'s handle. Because of its blue-white color, it stands out from the other dipper stars. Ancient Chinese astronomers called it "the star of army defeat."'},
+  {id:'bellatrix',name:'Bellatrix',ra:5.4188,dec:6.3497,mag:1.64,type:'Star',spectral:'B2III',dist:'243 ly',const:'Orion',temp:'22,000 K',popular:false,col:'#aabbff',desc:'Left shoulder of Orion, meaning "female warrior." A rapidly rotating star that appears to be shedding mass. A candidate for a future supernova.'},
+  {id:'alnitak',name:'Alnitak',ra:5.6793,dec:-1.9425,mag:1.77,type:'Star',spectral:'O9.5Ib',dist:'1,260 ly',const:'Orion',temp:'29,500 K',popular:false,col:'#8899ff',desc:'Eastern star of Orion\'s Belt. A triple star system. Located near the famous Horsehead Nebula and Flame Nebula.'},
+  {id:'alnilam',name:'Alnilam',ra:5.6034,dec:-1.2019,mag:1.70,type:'Star',spectral:'B0Ia',dist:'~2,000 ly',const:'Orion',temp:'26,200 K',popular:false,col:'#99aaff',desc:'Middle star of Orion\'s Belt. One of the most luminous stars in the Milky Way — ~375,000 times brighter than the Sun. Name means "string of pearls" in Arabic.'},
+  {id:'mintaka',name:'Mintaka',ra:5.5334,dec:-0.2991,mag:2.23,type:'Star',spectral:'O9.5II',dist:'900 ly',const:'Orion',temp:'30,000 K',popular:false,col:'#8899ff',desc:'Western star of Orion\'s Belt. Lies almost exactly on the celestial equator, so it rises and sets almost due east and west from any location on Earth.'},
+  {id:'shaula',name:'Shaula',ra:17.5603,dec:-37.1038,mag:1.63,type:'Star',spectral:'B2IV',dist:'700 ly',const:'Scorpius',temp:'23,000 K',popular:false,col:'#aabbff',desc:'The stinger of the Scorpion, one of two "Cat\'s Eyes" stars. A multiple star system visible primarily from the southern hemisphere and southern latitudes.'},
+
+  // ── PLANETS ──
+  {id:'venus',name:'Venus',ra:22.1,dec:-13.0,mag:-4.4,type:'Planet',spectral:'Inner Planet',dist:'~150M km',const:'—',temp:'462°C',popular:true,col:'#fffce8',desc:'The brightest natural object in the night sky after the Moon. A world of extreme greenhouse effect — hot enough to melt lead. Rotates backwards relative to most planets.'},
+  {id:'mars',name:'Mars',ra:4.5,dec:19.8,mag:-0.5,type:'Planet',spectral:'Terrestrial',dist:'~80M km',const:'Taurus',temp:'-60°C avg',popular:true,col:'#ff6633',desc:'The Red Planet. Has the tallest volcano in the solar system (Olympus Mons, ~22km) and the longest canyon (Valles Marineris, ~4,000km). Potentially had liquid water oceans.'},
+  {id:'jupiter',name:'Jupiter',ra:3.1,dec:15.4,mag:-2.5,type:'Planet',spectral:'Gas Giant',dist:'~650M km',const:'Aries',temp:'-145°C cloud',popular:true,col:'#ffddaa',desc:'The largest planet, 1,300 Earths could fit inside. Its Great Red Spot is a storm that has raged for at least 350 years. Acts as a "cosmic vacuum cleaner" deflecting asteroids.'},
+  {id:'saturn',name:'Saturn',ra:23.1,dec:-11.8,mag:0.8,type:'Planet',spectral:'Gas Giant',dist:'~1.4B km',const:'Aquarius',temp:'-178°C',popular:true,col:'#eedd99',desc:'Famous for its spectacular ring system made of ice and rock. The least dense planet — it would float on water. Has 146 known moons, including Titan with a thick atmosphere.'},
+  {id:'mercury',name:'Mercury',ra:21.2,dec:-21.5,mag:0.3,type:'Planet',spectral:'Terrestrial',dist:'~110M km',const:'Capricorn',temp:'167°C avg',popular:true,col:'#ccbbaa',desc:'The smallest planet and closest to the Sun. Has the most eccentric orbit of any planet. Despite proximity to the Sun, has water ice at its permanently shadowed poles.'},
+  {id:'uranus',name:'Uranus',ra:3.8,dec:20.1,mag:5.8,type:'Planet',spectral:'Ice Giant',dist:'~2.9B km',const:'Aries',temp:'-224°C',popular:false,col:'#88ddff',desc:'An ice giant that rotates on its side — its axial tilt is 97.77°. Has a faint ring system and 28 known moons named after Shakespeare characters and Alexander Pope verses.'},
+
+  // ── DEEP SKY ──
+  {id:'andromeda',name:'Andromeda Galaxy',ra:0.7122,dec:41.2692,mag:3.44,type:'Galaxy',spectral:'Spiral (Sb)',dist:'2.537M ly',const:'Andromeda',temp:'—',popular:true,col:'#ddccff',desc:'The nearest large galaxy to the Milky Way. Contains ~1 trillion stars. Visible to the naked eye. It and the Milky Way are on a collision course and will merge in ~4.5 billion years.'},
+  {id:'pleiades',name:'Pleiades',ra:3.7884,dec:24.1050,mag:1.6,type:'Cluster',spectral:'Open Cluster',dist:'444 ly',const:'Taurus',temp:'~12,000 K',popular:true,col:'#ccddff',desc:'The Seven Sisters — one of the nearest and most famous star clusters. Appears in Homer\'s Iliad and Odyssey. Many cultures use it as an agricultural calendar.'},
+  {id:'orion-neb',name:'Orion Nebula',ra:5.5883,dec:-5.3911,mag:4.0,type:'Nebula',spectral:'Emission',dist:'1,344 ly',const:'Orion',temp:'~10,000 K',popular:true,col:'#ffbbdd',desc:'The closest stellar nursery to Earth. A cloud of ionized gas 40 light-years across where new stars are actively forming. The Hubble Space Telescope has revealed hundreds of protoplanetary disks here.'},
+  {id:'omega-cen',name:'Omega Centauri',ra:13.4469,dec:-47.4793,mag:3.9,type:'Cluster',spectral:'Globular',dist:'17,090 ly',const:'Centaurus',temp:'—',popular:false,col:'#ffeecc',desc:'The largest and most massive globular cluster in the Milky Way, containing ~10 million stars. May be the remnant core of a dwarf galaxy that was cannibalized by the Milky Way.'},
+];
+
+// Constellations
+const CONSTS={
+  Orion:{lines:[['betelgeuse','alnitak'],['rigel','alnitak'],['bellatrix','alnilam'],['alnitak','alnilam'],['alnilam','mintaka'],['rigel','mintaka']]},
+  'Ursa Major':{lines:[['dubhe','mizar'],['mizar','alkaid']]},
+};
+
+// ═══════════════════════════════════
+// STATE
+// ═══════════════════════════════════
+const S={
+  brightness:100, starSize:1.0, skyDark:100, zoom:1.2, tilt:0,
+  showConst:true, showCname:true, showPlanet:true, showLabels:true, showMW:true, showGrid:false, nakedEye:true,
+  camOn:false, heading:0, alt:45,
+  lat:12.97, lon:77.59,
+  panX:0, panY:0,
+  dragging:false, lastX:0, lastY:0,
+  selected:null, visible:[],
+  panelOpen:true, tick:0,
+};
+
+// ═══════════════════════════════════
+// CANVAS
+// ═══════════════════════════════════
+const cv=document.getElementById('sky'), ctx=cv.getContext('2d');
+function resize(){cv.width=window.innerWidth;cv.height=window.innerHeight;}
+resize();
+window.addEventListener('resize',resize);
+
+// ═══════════════════════════════════
+// COORDINATE TRANSFORM
+// ═══════════════════════════════════
+function project(ra,dec){
+  const W=cv.width,H=cv.height;
+  const sc=S.zoom*(Math.min(W,H)/5.5);
+  const raOff=S.heading/15;
+  let ra2=ra-12-raOff;
+  while(ra2>12)ra2-=24;while(ra2<-12)ra2+=24;
+  const decOff=(S.alt-45)*0.4+S.tilt*0.5;
+  const dec2=dec-decOff;
+  return{x:W/2+S.panX+ra2*sc, y:H/2+S.panY-dec2*sc*0.18};
+}
+function onScreen(x,y,m=120){return x>-m&&x<cv.width+m&&y>-m&&y<cv.height+m;}
+
+// ═══════════════════════════════════
+// BACKGROUND STARS (random field)
+// ═══════════════════════════════════
+const FIELD=Array.from({length:600},()=>({
+  x:Math.random(),y:Math.random(),
+  r:Math.random()*1.3+0.2,
+  a:Math.random()*.7+.15,
+  ph:Math.random()*Math.PI*2,
+  speed:Math.random()*.03+.01
+}));
+
+// ═══════════════════════════════════
+// RENDER LOOP
+// ═══════════════════════════════════
+function render(){
+  S.tick+=.016;
+  const W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);
+
+  // Sky fill
+  const d=S.skyDark/100;
+  const camA=S.camOn?0.8*d:1;
+  ctx.fillStyle=`rgba(${Math.round(3+2*(1-d))},${Math.round(8+4*(1-d))},${Math.round(15+8*(1-d))},${camA})`;
+  ctx.fillRect(0,0,W,H);
+
+  // Milky Way
+  if(S.showMW) drawMW();
+  // Grid
+  if(S.showGrid) drawGrid();
+  // Bg stars
+  drawField();
+  // Constellation lines
+  if(S.showConst) drawConstLines();
+  // Main objects
+  S.visible=[];
+  STARS.forEach(s=>{
+    if(!S.showPlanet&&s.type==='Planet')return;
+    if(S.nakedEye&&s.mag>6.5)return;
+    drawStar(s);
+  });
+  // Constellation labels
+  if(S.showCname) drawConstLabels();
+  // Update UI
+  document.getElementById('vis-count').textContent=S.visible.length;
+  requestAnimationFrame(render);
+}
+
+function drawMW(){
+  const cx=cv.width/2+S.panX, cy=cv.height/2+S.panY;
+  // Outer glow
+  const rg=ctx.createRadialGradient(cx,cy,0,cx,cy,cv.width*.65);
+  rg.addColorStop(0,'rgba(40,60,120,.1)');rg.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=rg;ctx.fillRect(0,0,cv.width,cv.height);
+  // Band
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(-0.42+S.heading*.008);
+  const bg=ctx.createLinearGradient(-cv.width,0,cv.width,0);
+  bg.addColorStop(0,'rgba(0,0,0,0)');
+  bg.addColorStop(.38,'rgba(255,255,255,.006)');
+  bg.addColorStop(.44,'rgba(200,220,255,.05)');
+  bg.addColorStop(.5,'rgba(220,235,255,.09)');
+  bg.addColorStop(.56,'rgba(200,220,255,.05)');
+  bg.addColorStop(.62,'rgba(255,255,255,.006)');
+  bg.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=bg;
+  ctx.fillRect(-cv.width,-cv.height*.35,cv.width*2,cv.height*.7);
+  ctx.restore();
+}
+
+function drawGrid(){
+  ctx.save();ctx.strokeStyle='rgba(91,200,250,.06)';ctx.lineWidth=.5;
+  const cx=cv.width/2+S.panX, cy=cv.height/2+S.panY;
+  const sc=S.zoom*(Math.min(cv.width,cv.height)/5.5);
+  for(let h=-15;h<=15;h++){const x=cx+h*sc;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,cv.height);ctx.stroke();}
+  for(let d=-10;d<=10;d++){const y=cy-d*sc*.18;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(cv.width,y);ctx.stroke();}
+  ctx.restore();
+}
+
+function drawField(){
+  FIELD.forEach(s=>{
+    const tw=.75+.25*Math.sin(S.tick*s.speed*60+s.ph);
+    const br=s.a*(S.brightness/100)*tw;
+    ctx.beginPath();ctx.arc(s.x*cv.width,s.y*cv.height,s.r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(215,230,255,${br})`;ctx.fill();
+  });
+}
+
+function drawConstLines(){
+  ctx.save();ctx.setLineDash([5,8]);ctx.lineWidth=.8;
+  Object.values(CONSTS).forEach(c=>{
+    c.lines.forEach(([a,b])=>{
+      const s1=STARS.find(s=>s.id===a),s2=STARS.find(s=>s.id===b);
+      if(!s1||!s2)return;
+      const p1=project(s1.ra,s1.dec),p2=project(s2.ra,s2.dec);
+      if(!onScreen(p1.x,p1.y)&&!onScreen(p2.x,p2.y))return;
+      const g=ctx.createLinearGradient(p1.x,p1.y,p2.x,p2.y);
+      g.addColorStop(0,'rgba(91,200,250,.3)');g.addColorStop(1,'rgba(91,200,250,.15)');
+      ctx.strokeStyle=g;ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);ctx.stroke();
+    });
+  });
+  ctx.setLineDash([]);ctx.restore();
+}
+
+function drawConstLabels(){
+  Object.entries(CONSTS).forEach(([name,c])=>{
+    const ids=c.lines.flat();
+    const pts=ids.map(id=>STARS.find(s=>s.id===id)).filter(Boolean).map(s=>project(s.ra,s.dec)).filter(p=>onScreen(p.x,p.y));
+    if(!pts.length)return;
+    const mx=pts.reduce((s,p)=>s+p.x,0)/pts.length;
+    const my=pts.reduce((s,p)=>s+p.y,0)/pts.length;
+    ctx.font="400 11px 'Cinzel',serif";
+    ctx.fillStyle='rgba(201,168,76,.4)';
+    ctx.textAlign='center';
+    ctx.fillText(name.toUpperCase(),mx,my-20);
+  });
+}
+
+function rgb(hex){const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);return`${r},${g},${b}`;}
+
+function drawStar(star){
+  const p=project(star.ra,star.dec);
+  if(!onScreen(p.x,p.y))return;
+  S.visible.push({...star,sx:p.x,sy:p.y});
+
+  const br=S.brightness/100;
+  const sz=S.starSize;
+  const base=Math.max(.6,(6.5-star.mag)*.65*sz);
+  const isPlanet=star.type==='Planet';
+  const isSelected=S.selected&&S.selected.id===star.id;
+  const isPopular=star.popular&&S.showLabels;
+  const tw=isPlanet?1:.8+.2*Math.sin(S.tick*1.5+star.ra*7);
+  const r=base*tw;
+  const c=star.col||'#ffffff';
+  const rgbC=c.startsWith('#')?rgb(c):'200,220,255';
+
+  // Glow halo
+  if(isPlanet||star.popular||isSelected){
+    const gr=r*(isPlanet?6:isSelected?7:4);
+    const grd=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,gr);
+    grd.addColorStop(0,`rgba(${rgbC},${0.28*br})`);
+    grd.addColorStop(.5,`rgba(${rgbC},${0.08*br})`);
+    grd.addColorStop(1,`rgba(${rgbC},0)`);
+    ctx.beginPath();ctx.arc(p.x,p.y,gr,0,Math.PI*2);
+    ctx.fillStyle=grd;ctx.fill();
+  }
+
+  // Selection rings
+  if(isSelected){
+    [3.5,5.5].forEach((mult,i)=>{
+      const pulse=i===1?1+.2*Math.sin(S.tick*4):1;
+      ctx.beginPath();ctx.arc(p.x,p.y,r*mult*pulse,0,Math.PI*2);
+      ctx.strokeStyle=`rgba(201,168,76,${i===0?.8:.35})`;
+      ctx.lineWidth=i===0?1.5:1;ctx.stroke();
+    });
+  }
+
+  // Planet special
+  if(isPlanet){
+    ctx.beginPath();ctx.arc(p.x,p.y,r*1.6,0,Math.PI*2);
+    ctx.fillStyle=c;ctx.fill();
+    // Saturn rings
+    if(star.id==='saturn'){
+      ctx.save();ctx.translate(p.x,p.y);
+      ctx.beginPath();ctx.ellipse(0,0,r*4.5,r*1.3,.28,0,Math.PI*2);
+      const rg=ctx.createLinearGradient(-r*4.5,0,r*4.5,0);
+      rg.addColorStop(0,'rgba(238,221,153,0)');rg.addColorStop(.3,'rgba(238,221,153,.5)');
+      rg.addColorStop(.5,'rgba(238,221,153,.3)');rg.addColorStop(.7,'rgba(238,221,153,.5)');
+      rg.addColorStop(1,'rgba(238,221,153,0)');
+      ctx.strokeStyle=rg;ctx.lineWidth=2.5;ctx.stroke();ctx.restore();
+    }
+    // Jupiter bands
+    if(star.id==='jupiter'){
+      ctx.save();ctx.beginPath();ctx.arc(p.x,p.y,r*1.6,0,Math.PI*2);ctx.clip();
+      ['rgba(200,160,120,.3)','rgba(180,140,100,.2)','rgba(220,180,140,.15)'].forEach((col,i)=>{
+        ctx.fillStyle=col;ctx.fillRect(p.x-r*2,p.y+r*(i*.6-.6),r*4,r*.3);
+      });ctx.restore();
+    }
+  } else {
+    // Star core
+    ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);
+    const sg=ctx.createRadialGradient(p.x-r*.3,p.y-r*.3,0,p.x,p.y,r);
+    sg.addColorStop(0,'rgba(255,255,255,1)');
+    sg.addColorStop(.4,`rgba(${rgbC},${br})`);
+    sg.addColorStop(1,`rgba(${rgbC},${br*.7})`);
+    ctx.fillStyle=sg;ctx.fill();
+    // Diffraction spikes for bright stars
+    if(star.mag<2&&r>1.5){
+      const spLen=r*5;
+      [0,Math.PI/2].forEach(angle=>{
+        const g=ctx.createLinearGradient(p.x-Math.cos(angle)*spLen,p.y-Math.sin(angle)*spLen,p.x+Math.cos(angle)*spLen,p.y+Math.sin(angle)*spLen);
+        g.addColorStop(0,`rgba(${rgbC},0)`);g.addColorStop(.45,`rgba(${rgbC},${.4*br})`);
+        g.addColorStop(.5,`rgba(255,255,255,${.7*br})`);g.addColorStop(.55,`rgba(${rgbC},${.4*br})`);g.addColorStop(1,`rgba(${rgbC},0)`);
+        ctx.beginPath();ctx.moveTo(p.x-Math.cos(angle)*spLen,p.y-Math.sin(angle)*spLen);
+        ctx.lineTo(p.x+Math.cos(angle)*spLen,p.y+Math.sin(angle)*spLen);
+        ctx.strokeStyle=g;ctx.lineWidth=1;ctx.stroke();
+      });
+    }
+  }
+
+  // Labels
+  if(isPopular&&r>1.2){
+    const fs=Math.max(10,r*2.2);
+    ctx.font=`300 ${fs}px 'Cormorant Garamond',serif`;
+    ctx.textAlign='left';
+    ctx.fillStyle=isPlanet?`rgba(245,196,106,.9)`:star.popular?`rgba(201,168,76,.85)`:`rgba(180,210,240,.65)`;
+    // Text shadow
+    ctx.shadowColor=`rgba(0,0,0,.8)`;ctx.shadowBlur=6;
+    ctx.fillText(star.name,p.x+r*2+5,p.y-r+2);
+    ctx.shadowBlur=0;
+  }
+}
+
+// ═══════════════════════════════════
+// INTERACTION
+// ═══════════════════════════════════
+cv.addEventListener('mousedown',e=>{S.dragging=true;S.lastX=e.clientX;S.lastY=e.clientY;});
+cv.addEventListener('mousemove',e=>{if(S.dragging){S.panX+=e.clientX-S.lastX;S.panY+=e.clientY-S.lastY;S.lastX=e.clientX;S.lastY=e.clientY;}});
+cv.addEventListener('mouseup',()=>S.dragging=false);
+cv.addEventListener('mouseleave',()=>S.dragging=false);
+cv.addEventListener('click',e=>{
+  if(Math.abs(e.clientX-S.lastX)>5||Math.abs(e.clientY-S.lastY)>5)return;
+  let best=null,bd=35;
+  S.visible.forEach(s=>{const d=Math.hypot(s.sx-e.clientX,s.sy-e.clientY);if(d<bd){bd=d;best=s;}});
+  if(best){S.selected=best;showCard(best);}
+});
+cv.addEventListener('wheel',e=>{S.zoom=Math.max(.3,Math.min(5,S.zoom-e.deltaY*.001));updateSlider('sl-zoom','fill-zoom','thumb-zoom','v-zoom',S.zoom*10,`${S.zoom.toFixed(1)}×`);e.preventDefault();},{passive:false});
+
+// Touch
+let ltd=0;
+cv.addEventListener('touchstart',e=>{
+  if(e.touches.length===1){S.dragging=true;S.lastX=e.touches[0].clientX;S.lastY=e.touches[0].clientY;}
+  else if(e.touches.length===2)ltd=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+  e.preventDefault();},{passive:false});
+cv.addEventListener('touchmove',e=>{
+  if(e.touches.length===1&&S.dragging){S.panX+=e.touches[0].clientX-S.lastX;S.panY+=e.touches[0].clientY-S.lastY;S.lastX=e.touches[0].clientX;S.lastY=e.touches[0].clientY;}
+  else if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);S.zoom=Math.max(.3,Math.min(5,S.zoom+(d-ltd)*.008));ltd=d;}
+  e.preventDefault();},{passive:false});
+cv.addEventListener('touchend',()=>S.dragging=false);
+
+// ═══════════════════════════════════
+// SLIDERS
+// ═══════════════════════════════════
+function updateSlider(inputId,fillId,thumbId,valId,val,label){
+  const input=document.getElementById(inputId);
+  const fill=document.getElementById(fillId);
+  const thumb=document.getElementById(thumbId);
+  const valEl=document.getElementById(valId);
+  const pct=((val-input.min)/(input.max-input.min))*100;
+  fill.style.width=pct+'%';
+  thumb.style.left=pct+'%';
+  if(valEl)valEl.textContent=label;
+}
+
+function initSlider(id,fillId,thumbId,valId,onChange,fmt){
+  const el=document.getElementById(id);
+  const update=()=>{
+    const v=+el.value;
+    const pct=((v-el.min)/(el.max-el.min))*100;
+    document.getElementById(fillId).style.width=pct+'%';
+    document.getElementById(thumbId).style.left=pct+'%';
+    if(valId&&document.getElementById(valId))document.getElementById(valId).textContent=fmt(v);
+    onChange(v);
+  };
+  el.addEventListener('input',update);update();
+}
+
+initSlider('sl-bright','fill-bright','thumb-bright','v-bright',v=>{S.brightness=v;},v=>`${v}%`);
+initSlider('sl-size','fill-size','thumb-size','v-size',v=>{S.starSize=v/10;},v=>`${(v/10).toFixed(1)}×`);
+initSlider('sl-dark','fill-dark','thumb-dark','v-dark',v=>{S.skyDark=v;},v=>`${v}%`);
+initSlider('sl-zoom','fill-zoom','thumb-zoom','v-zoom',v=>{S.zoom=v/10;},v=>`${(v/10).toFixed(1)}×`);
+initSlider('sl-tilt','fill-tilt','thumb-tilt','v-tilt',v=>{S.tilt=v;},v=>`${v}°`);
+
+// Toggles
+['tog-const','tog-cname','tog-planet','tog-labels','tog-mw','tog-grid','tog-naked'].forEach(id=>{
+  document.getElementById(id).addEventListener('change',e=>{
+    const map={
+      'tog-const':'showConst','tog-cname':'showCname','tog-planet':'showPlanet',
+      'tog-labels':'showLabels','tog-mw':'showMW','tog-grid':'showGrid','tog-naked':'nakedEye'
+    };S[map[id]]=e.target.checked;
+  });
+});
+
+// ═══════════════════════════════════
+// STAR CARD
+// ═══════════════════════════════════
+function showCard(star){
+  document.getElementById('c-const').textContent=star.const!=='—'?star.const+' CONSTELLATION':'SOLAR SYSTEM';
+  document.getElementById('c-name').textContent=star.name;
+  document.getElementById('c-mag').textContent=star.mag.toFixed(2);
+  document.getElementById('c-dist').textContent=star.dist;
+  document.getElementById('c-temp').textContent=star.temp;
+  document.getElementById('c-desc').textContent=star.desc;
+  document.getElementById('c-ra').textContent=star.ra.toFixed(3)+'h';
+  document.getElementById('c-dec').textContent=star.dec.toFixed(2)+'°';
+  document.getElementById('c-spec').textContent=star.spectral;
+  document.getElementById('c-const2').textContent=star.const;
+  const badge=document.getElementById('c-badge');
+  badge.textContent=star.type.toUpperCase();
+  badge.className='badge '+({Star:'b-star',Planet:'b-planet',Galaxy:'b-galaxy',Nebula:'b-nebula',Cluster:'b-cluster'}[star.type]||'b-star');
+  // Hero
+  const hbg=document.getElementById('card-hero-bg');
+  const orb=document.getElementById('hero-orb');
+  const colMap={Star:'radial-gradient(circle at 40% 40%,rgba(255,255,255,.9),var(--col) 50%,transparent)',Planet:'radial-gradient(circle at 35% 35%,rgba(255,255,255,.7),var(--col) 60%,var(--ink))',Galaxy:'radial-gradient(ellipse,rgba(255,255,255,.5) 0%,var(--col) 30%,transparent)',Cluster:'radial-gradient(circle,rgba(255,255,255,.6),var(--col) 40%,transparent)'};
+  const tpl=(colMap[star.type]||colMap.Star).replace(/var\(--col\)/g,star.col);
+  orb.style.cssText=`width:80px;height:80px;border-radius:50%;background:${tpl};box-shadow:0 0 40px ${star.col}88,0 0 80px ${star.col}44;`;
+  const bg2=`radial-gradient(ellipse at center,${star.col}18 0%,transparent 70%)`;
+  hbg.style.cssText=`position:absolute;inset:0;background:${bg2};`;
+  document.getElementById('star-card').classList.add('open');
+}
+function closeCard(){document.getElementById('star-card').classList.remove('open');S.selected=null;}
+
+// ═══════════════════════════════════
+// CAMERA
+// ═══════════════════════════════════
+async function toggleCamera(){
+  if(S.camOn){stopCam();return;}
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}});
+    const v=document.getElementById('video-feed');
+    v.srcObject=stream;v.classList.add('on');S.camOn=true;
+    document.getElementById('btn-cam').classList.add('on');
+    document.getElementById('btn-cam').querySelector('.btn-ico').textContent='🎬';
+    document.getElementById('led-cam').classList.add('on');
+    document.getElementById('txt-cam').textContent='CAM LIVE';
+    document.getElementById('pill-cam').classList.add('active');
+    toast('📷 AR Camera active — Point at the night sky');
+  }catch(e){toast('⚠ Camera permission denied',true);}
+}
+function stopCam(){
+  const v=document.getElementById('video-feed');
+  if(v.srcObject)v.srcObject.getTracks().forEach(t=>t.stop());
+  v.srcObject=null;v.classList.remove('on');S.camOn=false;
+  document.getElementById('btn-cam').classList.remove('on');
+  document.getElementById('btn-cam').querySelector('.btn-ico').textContent='📷';
+  document.getElementById('led-cam').classList.remove('on');
+  document.getElementById('txt-cam').textContent='CAMERA OFF';
+  document.getElementById('pill-cam').classList.remove('active');
+}
+
+// ═══════════════════════════════════
+// ORIENTATION
+// ═══════════════════════════════════
+async function requestOrientation(){
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+    try{const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted'){toast('⚠ Gyro permission denied',true);return;}}
+    catch(e){toast('⚠ Could not request orientation',true);return;}
+  }
+  window.addEventListener('deviceorientation',e=>{
+    if(e.alpha==null)return;
+    S.heading=e.alpha||0;
+    S.alt=90-Math.abs(e.beta||45);
+    const az=Math.round(S.heading);
+    const alt=Math.round(S.alt);
+    document.getElementById('needle-n').style.transform=`rotate(${-S.heading}deg)`;
+    document.getElementById('needle-s').style.transform=`rotate(${180-S.heading}deg)`;
+    document.getElementById('az-v').textContent=az+'°';
+    document.getElementById('alt-v').textContent=alt+'°';
+    document.getElementById('led-gyro').classList.add('on');
+    document.getElementById('txt-gyro').textContent='GYRO ON';
+    document.getElementById('pill-gyro').classList.add('active');
+    document.getElementById('btn-gyro').classList.add('on');
+  });
+  toast('🧭 Compass active — Tilt device toward sky');
+}
+
+// ═══════════════════════════════════
+// GPS
+// ═══════════════════════════════════
+function requestGPS(){
+  if(!navigator.geolocation){toast('⚠ Geolocation not supported',true);return;}
+  navigator.geolocation.getCurrentPosition(pos=>{
+    S.lat=pos.coords.latitude;S.lon=pos.coords.longitude;
+    const alt=pos.coords.altitude?`${Math.round(pos.coords.altitude)}m`:'—';
+    document.getElementById('loc-data').innerHTML=`<b>Lat:</b> ${S.lat.toFixed(4)}°<br><b>Lon:</b> ${S.lon.toFixed(4)}°<br><b>Alt:</b> ${alt}`;
+    document.getElementById('led-gps').classList.add('on');
+    document.getElementById('txt-gps').textContent='GPS LOCK';
+    document.getElementById('pill-gps').classList.add('active');
+    document.getElementById('btn-gps').classList.add('on');
+    calcAstro();
+    toast(`📍 Location: ${S.lat.toFixed(2)}°N ${S.lon.toFixed(2)}°E`);
+  },()=>toast('⚠ Location access denied',true));
+}
+
+// ═══════════════════════════════════
+// REAL ASTRONOMY CALCULATIONS
+// ═══════════════════════════════════
+function calcAstro(){
+  const now=new Date();
+  // Julian Date
+  const JD=now/86400000+2440587.5;
+  const T=(JD-2451545.0)/36525;
+  // GMST in degrees
+  let GMST=280.46061837+360.98564736629*(JD-2451545.0)+T*T*.000387933;
+  GMST=(GMST%360+360)%360;
+  // LST in hours
+  const LST=((GMST+S.lon)/15+24)%24;
+  const lstH=Math.floor(LST);const lstM=Math.floor((LST-lstH)*60);
+  // Moon phase (days since new moon)
+  const lunation=(JD-2451550.1)/29.53058867;
+  const phase=lunation-Math.floor(lunation);
+  const phaseNames=['🌑 New','🌒 Waxing Crescent','🌓 First Quarter','🌔 Waxing Gibbous','🌕 Full','🌖 Waning Gibbous','🌗 Last Quarter','🌘 Waning Crescent'];
+  const phaseName=phaseNames[Math.round(phase*8)%8];
+  document.getElementById('astro-data').innerHTML=`Moon Phase: ${phaseName}<br>Illumination: ${Math.round(Math.cos((phase-.5)*Math.PI*2)*.5+.5)*100}%<br>LST: ${String(lstH).padStart(2,'0')}h ${String(lstM).padStart(2,'0')}m<br>Julian Date: ${JD.toFixed(1)}`;
+  document.getElementById('lst-line').textContent=`LST ${String(lstH).padStart(2,'0')}:${String(lstM).padStart(2,'0')} · UTC`;
+}
+
+// ═══════════════════════════════════
+// SEARCH
+// ═══════════════════════════════════
+const $q=document.getElementById('q'),$drop=document.getElementById('search-drop');
+$q.addEventListener('input',()=>{
+  const v=$q.value.toLowerCase().trim();
+  if(!v){$drop.style.display='none';return;}
+  const r=STARS.filter(s=>s.name.toLowerCase().includes(v)||s.const.toLowerCase().includes(v)||s.type.toLowerCase().includes(v)).slice(0,7);
+  if(!r.length){$drop.style.display='none';return;}
+  const icons={Star:'⭐',Planet:'🪐',Galaxy:'🌌',Cluster:'✨',Nebula:'🌠'};
+  $drop.innerHTML=r.map(s=>`<div class="s-item" onclick="jumpTo('${s.id}')"><div class="s-icon ${s.type.toLowerCase()}">${icons[s.type]||'⭐'}</div><div><div class="s-name">${s.name}</div><div class="s-meta">${s.type} · Mag ${s.mag.toFixed(1)} · ${s.const}</div></div></div>`).join('');
+  $drop.style.display='block';
+});
+$q.addEventListener('blur',()=>setTimeout(()=>$drop.style.display='none',200));
+
+function jumpTo(id){
+  const s=STARS.find(x=>x.id===id);if(!s)return;
+  $q.value='';$drop.style.display='none';
+  const sc=S.zoom*(Math.min(cv.width,cv.height)/5.5);
+  const raOff=S.heading/15;
+  S.panX=-((s.ra-12-raOff)*sc);
+  S.selected=s;showCard(s);
+  toast(`🔭 Centered on ${s.name}`);
+}
+
+// ═══════════════════════════════════
+// PANEL TOGGLE
+// ═══════════════════════════════════
+function togglePanel(){
+  S.panelOpen=!S.panelOpen;
+  const p=document.getElementById('panel');
+  const t=document.getElementById('panel-toggle');
+  const b=document.getElementById('bottombar');
+  p.classList.toggle('closed',!S.panelOpen);
+  t.classList.toggle('closed',!S.panelOpen);
+  t.style.right=S.panelOpen?'300px':'0';
+  b.classList.toggle('wide',!S.panelOpen);
+  const icon=document.getElementById('pt-icon');
+  icon.style.transform=S.panelOpen?'':'scaleX(-1)';
+  if(window.innerWidth<=768){t.style.right=S.panelOpen?'260px':'0';}
+}
+
+// ═══════════════════════════════════
+// TOAST
+// ═══════════════════════════════════
+let toastTO;
+function toast(msg,warn=false){
+  const el=document.getElementById('toast');
+  el.textContent=msg;
+  el.style.borderColor=warn?'rgba(255,107,53,.3)':'rgba(201,168,76,.25)';
+  el.classList.add('show');
+  clearTimeout(toastTO);
+  toastTO=setTimeout(()=>el.classList.remove('show'),3500);
+}
+
+// ═══════════════════════════════════
+// HOVER COORD DISPLAY
+// ═══════════════════════════════════
+cv.addEventListener('mousemove',e=>{
+  const sc=S.zoom*(Math.min(cv.width,cv.height)/5.5);
+  const raOff=S.heading/15;
+  const ra=((e.clientX-cv.width/2-S.panX)/sc+12+raOff).toFixed(3);
+  const dec=(-(e.clientY-cv.height/2-S.panY)/(sc*.18)).toFixed(2);
+  document.getElementById('ra-v').textContent=`${ra}h`;
+  document.getElementById('dec-v').textContent=`${dec}°`;
+  // Hover star highlight
+  let hovering=false;
+  S.visible.forEach(s=>{if(Math.hypot(s.sx-e.clientX,s.sy-e.clientY)<25)hovering=true;});
+  document.body.style.cursor=hovering?'none':'none';
+  $cursor.style.borderColor=hovering?'rgba(201,168,76,.8)':'rgba(169,212,245,.6)';
+});
+
+// ═══════════════════════════════════
+// CLOCK
+// ═══════════════════════════════════
+function clock(){
+  const n=new Date();
+  document.getElementById('utc-time').textContent=n.toUTCString().slice(17,25);
+  document.getElementById('lst-line').textContent=`${n.toDateString().slice(4)} · UTC`;
+  calcAstro();
+}
+setInterval(clock,1000);clock();
+
+// ═══════════════════════════════════
+// BOOT SEQUENCE
+// ═══════════════════════════════════
+const statuses=['LOADING STAR CATALOG…','COMPUTING COORDINATES…','CALIBRATING SKY MODEL…','INITIALIZING AR ENGINE…','RENDERING UNIVERSE…'];
+let si=0;
+const sInterval=setInterval(()=>{
+  if(si<statuses.length){document.getElementById('l-status').textContent=statuses[si++];}
+  else clearInterval(sInterval);
+},500);
+
+setTimeout(()=>{
+  document.getElementById('loader').classList.add('out');
+  render();
+  setTimeout(()=>toast('Welcome to STELLARA ✦ Tap any star to explore'),800);
+},2800);
+</script>
+</body>
+</html>
